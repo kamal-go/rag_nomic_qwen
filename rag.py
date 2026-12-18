@@ -27,12 +27,18 @@ EMBEDDING_MODEL = os.getenv(
 CHROMA_PATH = os.getenv("CHROMA_PATH", "chroma_db")
 
 
-# 2. Initialize paths and clients
+# 2. Initialize project paths
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATABASE_PATH = os.path.join(BASE_DIR, CHROMA_PATH)
 
-ollama_client = ollama.Client(host=OLLAMA_BASE_URL)
 
+# 3. Initialize Ollama
+ollama_client = ollama.Client(
+    host=OLLAMA_BASE_URL
+)
+
+
+# 4. Initialize ChromaDB
 chroma_client = chromadb.PersistentClient(
     path=DATABASE_PATH
 )
@@ -42,7 +48,7 @@ collection = chroma_client.get_or_create_collection(
 )
 
 
-# 3. Convert user question into an embedding
+# 5. Generate question embedding
 def create_query_embedding(question):
 
     response = ollama_client.embed(
@@ -53,38 +59,71 @@ def create_query_embedding(question):
     return response["embeddings"][0]
 
 
-# 4. Retrieve relevant documents
-def retrieve_documents(question, number_of_results=2):
+# 6. Retrieve relevant documents
+def retrieve_documents(question, number_of_results=3):
 
     query_embedding = create_query_embedding(question)
 
+    total_documents = collection.count()
+
+    if total_documents == 0:
+        return []
+
     results = collection.query(
         query_embeddings=[query_embedding],
-        n_results=min(number_of_results, collection.count())
+        n_results=min(number_of_results, total_documents),
+        include=["documents", "metadatas", "distances"]
     )
 
-    documents = results["documents"][0]
+    retrieved = []
 
-    return documents
+    for document, metadata, distance in zip(
+        results["documents"][0],
+        results["metadatas"][0],
+        results["distances"][0]
+    ):
+
+        retrieved.append({
+            "text": document,
+            "metadata": metadata,
+            "distance": distance
+        })
+
+    return retrieved
 
 
-# 5. Generate answer using Qwen
-def generate_answer(question, context):
+# 7. Generate answer using Qwen
 
-    context_text = "\n\n".join(context)
+def generate_answer(question, retrieved_documents):
+
+    context_text = "\n\n".join(
+        item["text"] for item in retrieved_documents
+    )
 
     prompt = f"""
-You are a helpful company assistant.
+You are a company information assistant.
 
-Answer the user's question using ONLY the provided context.
+Answer the user's question using only the provided context.
 
-If the answer is not available in the context,
-say that you do not have that information.
+Instructions:
+1. Read all the provided context carefully.
+2. Identify every piece of information relevant to the question.
+3. Do not ignore relevant information.
+4. If the user asks when they can contact the company,
+   include the working days and working hours.
+5. If the user asks how to contact the company,
+   include the email address and phone number.
+6. If both are relevant, include both.
+7. Never invent information.
+8. If the information is unavailable, say so clearly.
+9. Avoid repeating the same information.
+10. Give a concise, natural answer.
+11. Organize related information together.
 
 Context:
 {context_text}
 
-Question:
+User Question:
 {question}
 
 Answer:
@@ -93,30 +132,42 @@ Answer:
     response = ollama_client.chat(
         model=LLM_MODEL,
         messages=[
-            {
-                "role": "user",
-                "content": prompt
-            }
-        ]
+            {"role": "user", "content": prompt}
+        ],
+        options={
+            "temperature": 0
+        }
     )
 
     return response["message"]["content"]
 
 
-# 6. Complete RAG function
+
+# 8. Complete RAG function
 def ask_question(question):
 
-    context = retrieve_documents(question)
+    retrieved_documents = retrieve_documents(question)
 
-    if not context:
-        return "No relevant information found."
+    if not retrieved_documents:
+        return "No documents are available in the knowledge base."
 
-    answer = generate_answer(question, context)
+    print("\n--- Retrieved Context ---")
+
+    for index, item in enumerate(retrieved_documents, start=1):
+
+        print(f"\nChunk {index}:")
+        print(item["text"])
+        print("Distance:", item["distance"])
+
+    answer = generate_answer(
+        question,
+        retrieved_documents
+    )
 
     return answer
 
 
-# 7. Run chatbot in terminal
+# 9. Run chatbot in terminal
 if __name__ == "__main__":
 
     print("Company RAG Chatbot")
