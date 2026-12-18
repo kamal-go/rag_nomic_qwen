@@ -1,0 +1,4 @@
+ollama
+chromadb
+python-dotenv
+streamlit

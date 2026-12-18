@@ -1,0 +1,21 @@
+
+COMPANY NAME: TechNova Solutions
+
+ABOUT US:
+TechNova Solutions is a software development company established in 2020. The company is headquartered in Pune, Maharashtra, India.
+
+SERVICES:
+The company provides web application development, mobile application development, cloud solutions, and AI-powered automation services.
+
+WEB DEVELOPMENT:
+The company develops web applications using React.js, Node.js, Express.js, and Python.
+
+AI SERVICES:
+The company develops AI-powered chatbots, document processing systems, and intelligent automation solutions.
+
+WORKING HOURS:
+The company operates Monday to Friday, from 9:00 AM to 6:00 PM.
+
+CONTACT:
+Email: contact@technova.example
+Phone: 9876543210
